@@ -1,0 +1,51 @@
+# Default 5G network for the testbed.
+#
+# UE -> NG-RAN (gNB) -> Transport (N2/N3) -> 5GC (CP: AMF, SMF, NRF, NSSF,
+# PCF; UP: UPF; subscriber data: AUSF, UDM, UDR) -> DN.
+#
+# Each domain is operated by one vendor agent. Capacities are in "service
+# units" per second per replica (one unit ~ one message handled); the
+# defaults put every NF at roughly 15-45 % utilisation for 100k UEs, with
+# AMF and AUSF as the first bottlenecks during a registration storm.
+name: default-5g
+plmn: "001-01"
+
+domains:
+  - { name: ran,       vendor: vendor-a, description: "NG-RAN (gNB CU)" }
+  - { name: transport, vendor: vendor-b, description: "Backhaul transport carrying N2 and N3" }
+  - { name: core,      vendor: vendor-c, description: "5GC control and user plane (AMF, SMF, NRF, NSSF, PCF, UPF) on Kubernetes" }
+  - { name: subdata,   vendor: vendor-d, description: "Subscriber data (AUSF, UDM, UDR)" }
+
+nfs:
+  # capacity_per_replica: service units/s; timeout_ms: request timeout seen by
+  # callers; depends_on: NFs called synchronously (their response time holds
+  # a worker); max_inflight: worker pool across replicas (None = async NF).
+  - { name: amf,  nf_type: AMF,  domain: core,    replicas: 2, capacity_per_replica: 700, base_latency_ms: 15, timeout_ms: 3000, base_memory_mb: 1024, version: "1.3.2",
+      depends_on: [ausf, udm, nssf, pcf], max_inflight: 4000 }
+  - { name: smf,  nf_type: SMF,  domain: core,    replicas: 2, capacity_per_replica: 900, base_latency_ms: 20, timeout_ms: 3000, base_memory_mb: 768,  version: "2.1.0",
+      depends_on: [udm, pcf, upf], max_inflight: 3000 }
+  - { name: upf,  nf_type: UPF,  domain: core,    replicas: 2, capacity_per_replica: 400, base_latency_ms: 5,  timeout_ms: 3000, base_memory_mb: 2048, version: "2.1.0" }
+  - { name: nrf,  nf_type: NRF,  domain: core,    replicas: 2, capacity_per_replica: 100, base_latency_ms: 3,  timeout_ms: 2000, base_memory_mb: 256,  version: "1.2.0" }
+  - { name: nssf, nf_type: NSSF, domain: core,    replicas: 2, capacity_per_replica: 100, base_latency_ms: 3,  timeout_ms: 2000, base_memory_mb: 256,  version: "1.2.0" }
+  - { name: pcf,  nf_type: PCF,  domain: core,    replicas: 2, capacity_per_replica: 300, base_latency_ms: 10, timeout_ms: 3000, base_memory_mb: 512,  version: "1.5.1",
+      depends_on: [udr], max_inflight: 600 }
+  - { name: ausf, nf_type: AUSF, domain: subdata, replicas: 2, capacity_per_replica: 150, base_latency_ms: 10, timeout_ms: 3000, base_memory_mb: 256,  version: "3.0.4",
+      depends_on: [udm], max_inflight: 300 }
+  - { name: udm,  nf_type: UDM,  domain: subdata, replicas: 2, capacity_per_replica: 400, base_latency_ms: 10, timeout_ms: 3000, base_memory_mb: 512,  version: "3.0.4",
+      depends_on: [udr], max_inflight: 400 }
+  - { name: udr,  nf_type: UDR,  domain: subdata, replicas: 2, capacity_per_replica: 450, base_latency_ms: 5,  timeout_ms: 3000, base_memory_mb: 2048, version: "3.0.4",
+      config: { db_primary: udr-db-a, db_standby: udr-db-b } }
+
+gnbs:
+  - { name: gnb-1, ue_share: 1.0, capacity: 1000, base_latency_ms: 5, timeout_ms: 5000 }
+  - { name: gnb-2, ue_share: 1.0, capacity: 1000, base_latency_ms: 5, timeout_ms: 5000 }
+  - { name: gnb-3, ue_share: 1.0, capacity: 1000, base_latency_ms: 5, timeout_ms: 5000 }
+
+# route: revision of the transport routing configuration carrying the link.
+links:
+  - { name: n2-gnb-1, interface: N2, gnb: gnb-1, peer: amf, base_latency_ms: 2, config: { route: rt-117 } }
+  - { name: n2-gnb-2, interface: N2, gnb: gnb-2, peer: amf, base_latency_ms: 2, config: { route: rt-117 } }
+  - { name: n2-gnb-3, interface: N2, gnb: gnb-3, peer: amf, base_latency_ms: 2, config: { route: rt-117 } }
+  - { name: n3-gnb-1, interface: N3, gnb: gnb-1, peer: upf, base_latency_ms: 2, config: { route: rt-117 } }
+  - { name: n3-gnb-2, interface: N3, gnb: gnb-2, peer: upf, base_latency_ms: 2, config: { route: rt-117 } }
+  - { name: n3-gnb-3, interface: N3, gnb: gnb-3, peer: upf, base_latency_ms: 2, config: { route: rt-117 } }

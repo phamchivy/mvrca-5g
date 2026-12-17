@@ -1,0 +1,52 @@
+# Tier-2 probes: what a domain can obtain about the elements it owns, and
+# the load each probe puts on the probed element (ADR-0006).
+# applies_to: nf (core and subscriber-data NFs) | gnb | link
+probes:
+  - kind: counters
+    title: Internal counters (load, queue, workers, drops, processing time)
+    applies_to: [nf, gnb, link]
+    max_window_s: 1800
+    cost: { capacity_factor: 0.99, duration_s: 10 }
+    description: Per-bucket internal KPIs; for links loss, retransmissions, latency, NG resets.
+  - kind: memory-state
+    title: Heap usage and GC pauses
+    applies_to: [nf, gnb]
+    max_window_s: 1800
+    cost: { capacity_factor: 0.9, duration_s: 30 }
+    description: Heap histogram over time, GC pause estimate, growth rate (heap dump is not free).
+  - kind: debug-log
+    title: Debug logs
+    applies_to: [nf, gnb]
+    max_window_s: 900
+    cost: { capacity_factor: 0.85, duration_s: 120 }
+    description: Debug logging is switched on for a while; it slows the element down.
+  - kind: trace
+    title: Internal span breakdown (processing vs waiting on dependencies)
+    applies_to: [nf]
+    max_window_s: 900
+    cost: { capacity_factor: 0.9, duration_s: 60 }
+    description: Where the response time goes - own processing, queueing, or waiting on each dependency.
+  - kind: software-version
+    title: Software version and restart history
+    applies_to: [nf, gnb]
+    max_window_s: 1800
+    description: From the deployment system; survives restarts.
+  - kind: config-history
+    title: Configuration history (routes, DB nodes)
+    applies_to: [nf, link]
+    max_window_s: 1800
+    description: Change records with their change reference; survives restarts.
+  - kind: pcap
+    title: Packet capture on an N2 link (last 60 s)
+    applies_to: [link]
+    interfaces: [N2]
+    max_window_s: 60
+    cost: { extra_latency_ms: 1, duration_s: 60 }
+    description: SCTP chunk retransmissions and RTT from a mirror port.
+
+snapshot:
+  description: >
+    Captures every applicable probe kind of an element over its retained
+    history in one go (logs, counters, heap, traces). Copies survive a later
+    restart or rollback. Norm N1 asks for one before a destructive fix.
+  cost: { capacity_factor: 0.8, duration_s: 30 }

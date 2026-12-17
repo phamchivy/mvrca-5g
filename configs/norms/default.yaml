@@ -1,0 +1,28 @@
+# Norms of the multi-vendor operation (ADR-0009). Which norms are in force in
+# a run comes from the scenario (modes.norms). The norm monitor checks them;
+# sanction amounts are set in services/norm-monitor/config.
+norms:
+  - id: N1
+    title: Preserve before fixing
+    text: >
+      A remediation that destroys the in-memory state of an element (rollback,
+      restart) must be preceded by a snapshot of that element.
+    checked_by: evidence register (destroyed records without preserved_by)
+  - id: N2
+    title: Verifiable answers
+    text: >
+      Every answer carries the id and hash of the tier-2 evidence it is based
+      on; the value must match what the evidence shows.
+    checked_by: evidence register (hash and re-extracted feature)
+  - id: N3
+    title: Adverse inference
+    text: >
+      Evidence destroyed without preservation counts against the domain that
+      destroyed it: the coordinator raises the hypotheses of that domain.
+    checked_by: evidence register; applied by the coordinator
+commitments:
+  - id: P3
+    title: Evidence commitment
+    text: >
+      After a snapshot the agent sends COMMIT (snapshot id, item hashes) to the
+      norm monitor and answers later questions about the element from it.

@@ -1,0 +1,53 @@
+# Questions the coordinator can ask (protocol P1). Each question is one
+# tier-2 probe of one element, read as one binary feature by the domain that
+# owns the element (features: mvrca_common.diagnosis.features). The cost of a
+# question is the load of its probe (configs/probes) plus a fixed part.
+questions:
+  - id: q_amf_heap
+    domain: core
+    element: amf
+    kind: memory-state
+    feature: amf_heap_growth
+    text: Is the AMF heap growing abnormally?
+  - id: q_amf_processing
+    domain: core
+    element: amf
+    kind: trace
+    feature: amf_processing_slow
+    text: Is the AMF slow in its own processing?
+  - id: q_amf_waits
+    domain: core
+    element: amf
+    kind: trace
+    feature: amf_waits_dependency
+    text: Is the AMF waiting on its dependencies (AUSF, UDM, NSSF, PCF)?
+  - id: q_n2_loss
+    domain: transport
+    element: n2-gnb-1
+    kind: counters
+    feature: n2_loss
+    text: Is there packet loss on the N2 transport?
+  - id: q_n2_route
+    domain: transport
+    element: n2-gnb-1
+    kind: config-history
+    feature: n2_route_changed
+    text: Did the N2 route change recently?
+  - id: q_udr_queries
+    domain: subdata
+    element: udr
+    kind: counters
+    feature: udr_slow_queries
+    text: Are UDR queries slow?
+  - id: q_udm_waits
+    domain: subdata
+    element: udm
+    kind: trace
+    feature: udm_waiting
+    text: Is the UDM waiting on the UDR?
+  - id: q_gnb_sctp
+    domain: ran
+    element: gnb-1
+    kind: debug-log
+    feature: gnb_sctp_retx
+    text: Does the gNB see SCTP retransmissions towards the AMF?

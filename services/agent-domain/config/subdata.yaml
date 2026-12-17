@@ -1,0 +1,7 @@
+domain: subdata
+plans:
+  F3:
+    - name: failover
+      steps:
+        - { action: failover, targets: [udr] }
+      mttr_s: 60

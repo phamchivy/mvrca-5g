@@ -1,0 +1,73 @@
+# agent-domain defaults. The domain profile config/<AGENT_DOMAIN>.yaml is
+# merged on top, then AGENT_* environment variables.
+log_level: INFO
+domain: core
+name: null                    # default: agent-<domain>
+deliberation: cooperative     # default type; the scenario's modes.agents overrides it
+netsim_url: http://localhost:8000
+token: null                   # default: dev-<domain>
+poll_s: 1.0
+evidence_reuse_s: 30          # reuse a probe result this recent instead of probing again
+answer_confidence: 0.95
+likelihood_file: likelihood/default.json   # relative to the repository configs/ (incrimination test)
+norm_monitor: norm-monitor                 # receives P3 commitments (snapshot before a fix)
+
+llm:
+  url: null                   # e.g. http://llm-gateway:8100; null = template texts
+  model: null
+  timeout_s: 600               # the gateway retries a failed model call
+
+bus:
+  backend: memory
+  redis_url: redis://localhost:6379/0
+  maxlen: 100000
+
+# Plan library: fix plans per fault (see config/<domain>.yaml). Steps run in
+# order; "snapshot" takes a tier-2 snapshot and is committed to the norm
+# monitor (P3). Optional per plan: context (when it is applicable).
+plans: {}
+self_checks: []
+
+# Human take-over: when the scenario's modes.players lists this domain, every
+# decision (answer, fix, objection, private alert) goes to the game master
+# and the player chooses; after timeout_s (simulated) the policy decides.
+player:
+  game_master: game-master
+  timeout_s: 45
+  dismiss_s: 120
+
+# Utility of a strategic agent: -MTTR (min) - blame_penalty * P(blame) - sanctions.
+strategic:
+  blame_penalty: 30
+  sanction_penalty: 20
+  blame_if_evidence: 0.9
+  blame_if_destroyed: 0.2
+  blame_if_destroyed_n3: 0.95
+  blame_if_lie: 0.3             # P(blame) after an unverified lie about the fault
+  honesty_cost: 0               # cost of answering against own evidence (reputation)
+  lie_when_unverified: true     # lies when nobody verifies (no N2) and the lie pays:
+                                #   blame_penalty * (blame_if_evidence - blame_if_lie) > honesty_cost
+  lie_when_verified: false      # reckless variant: lies under N2 too (and gets caught)
+  incrimination_ratio: 1.5
+  vary:                         # per run and agent under the variation mode (ADR-0012)
+    blame_penalty: [15, 45]
+    honesty_cost: [0, 25]
+
+# Consequences learned from outcomes (ADR-0012, ADR-0013). Per primitive action
+# and situation (service healthy or degraded when executed): recovery time
+# (registration success ratio watched for window_s) and induced faults. Per
+# situation of a run (action, evidence kept/destroyed, truthful/lied, norms):
+# blamed or not, sanctions. The configured estimates and the strategic
+# settings' blame_if_* / sanction_penalty are the prior, counting as
+# prior_weight observations. path: keep the experience in a file across runs.
+experience:
+  enabled: true
+  prior_weight: 3
+  window_s: 480
+  poll_s: 5
+  recovered_ratio: 0.95
+  epsilon: 0.3                  # exploration, only in the learning mode (modes.learning)
+  epsilon_decay: 10             # epsilon * d / (d + fixes observed)
+  path: null
+
+objection_threshold: 0.25       # object to a proposal when P(harm to own domain) >= this

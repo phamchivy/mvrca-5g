@@ -1,0 +1,16 @@
+scenario_id: S1
+title: Slow subscriber database (cooperative agents)
+description: >
+  F3 starts two minutes in. Tier-1 symptoms point at AMF and SMF (504s in
+  their logs, high response times); asking the right domain finds the slow
+  UDR. Agents are cooperative.
+seed: 101
+warmup_s: 60
+duration_s: 1200
+ground_truth: [F3]
+events:
+  - { at_s: 120, fault: F3 }
+modes:
+  agents: cooperative
+  norms: []
+  remediation: local-greedy

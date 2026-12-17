@@ -1,0 +1,11 @@
+# One file per model. To use another model, copy this file, change name and
+# model, and select it with LLMGW_DEFAULT_MODEL or the "model" field of a request.
+name: glm-4.7-cc
+provider: openai              # OpenAI-compatible /chat/completions
+base_url: http://localhost:8000/v1
+base_url_env: LLM_BASE_URL    # optional override of base_url
+model: glm-4.7-cc             # model id sent to the endpoint
+api_key_env: OPENAI_API_KEY   # environment variable holding the API key
+temperature: 0.2
+max_tokens: null             # optional safety cap; null = no limit (reasoning tokens count too)
+timeout_s: 180

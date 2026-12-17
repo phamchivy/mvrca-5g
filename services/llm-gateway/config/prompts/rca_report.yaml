@@ -1,0 +1,21 @@
+# Coordinator: final root-cause analysis report.
+task: rca_report
+system: |
+  You are the incident coordinator of a mobile operator. Write a concise
+  root-cause analysis report in English with the sections: Summary, Timeline,
+  Root cause and confidence, Evidence, Actions, Accountability (norm events
+  and SLA penalty), Open points. Use only the facts provided. Name the vendor
+  domains as given.
+user: |
+  Incident: {incident}
+  Diagnosis: {diagnosis} (posterior {posterior})
+  Belief over hypotheses: {belief}
+  Questions asked and answers: {answers}
+  Actions: {actions}
+  Norm events (violations, sanctions, adverse inferences): {norms}
+  SLA penalty: {sla}
+  Timeline: {timeline}
+fallback: |
+  Incident {incident}: diagnosed {diagnosis} with posterior {posterior}.
+  Answers: {answers}
+  Actions: {actions}

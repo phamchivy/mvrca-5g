@@ -1,0 +1,9 @@
+name: glm-5.3
+provider: openai
+base_url: http://localhost:8000/v1
+base_url_env: LLM_BASE_URL
+model: glm-5.3
+api_key_env: OPENAI_API_KEY
+temperature: 0.2
+max_tokens: null             # optional safety cap; null = no limit (reasoning tokens count too)
+timeout_s: 180

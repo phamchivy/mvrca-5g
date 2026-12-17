@@ -1,0 +1,135 @@
+# netsim defaults. Override with services/netsim/config/<MVRCA_ENV>.yaml or
+# environment variables NETSIM_<SECTION>__<KEY> (see ADR-0002).
+
+log_level: INFO
+topology_file: topology/default.yaml   # relative to the repository configs/ folder
+faults_dir: faults                     # fault catalogue (configs/faults/*.yaml)
+scenarios_dir: scenarios               # demo scenarios (configs/scenarios/*.yaml)
+actions_file: actions/default.yaml     # remediation actions and side effects
+probes_file: probes/default.yaml       # tier-2 probes and their load cost
+
+server:
+  host: 0.0.0.0
+  port: 8000
+
+sim:
+  tick_s: 1.0          # simulated seconds per step
+  speed: 1.0           # simulated seconds per wall-clock second
+  seed: 42
+  autostart: true
+  history_s: 3600      # tier-1 KPI history kept in memory
+  kpi_publish_every_ticks: 5
+
+# UE population and 3GPP NAS timers (TS 24.501).
+ue:
+  population: 100000
+  initially_registered_ratio: 0.95
+  t3512_s: 3240        # periodic registration update (54 min default)
+  t3511_s: 10          # retry after a failed registration attempt
+  t3502_s: 720         # back-off after max_attempts failures (12 min)
+  t3502_jitter_s: 60   # spread of back-off expiry across UEs
+  t3346_min_s: 900     # NAS congestion back-off range (used with cause #22)
+  t3346_max_s: 1800
+  max_attempts: 5      # registration attempt counter limit
+  retry_jitter_s: 3
+  attach_rate_per_ue_per_h: 2.0        # deregistered UEs attaching
+  mobility_rate_per_ue_per_h: 0.5      # mobility registration updates
+  deregistration_rate_per_ue_per_h: 0.1
+  pdu_rate_per_ue_per_h: 6.0           # PDU session establishments
+  session_lifetime_s: 600
+  session_rate_kbps: 200               # average user-plane rate per session
+  pdu_retry_probability: 0.5
+  pdu_retry_delay_s: 10
+
+# Procedures: ordered steps through network elements with their load in
+# service units. "{gnb}", "{n2}", "{n3}" are replaced per gNB.
+# ue_timer_ms: UE-side supervision timer (T3510 for registration, T3580 for
+# PDU session establishment); the share of procedures exceeding it fails
+# (latency is spread around the mean, so the transition is gradual).
+procedures:
+  registration:
+    ue_timer_ms: 15000
+    steps:
+      - { element: "{gnb}", units: 2 }
+      - { element: "{n2}",  units: 4 }
+      - { element: amf,     units: 3 }
+      - { element: nssf,    units: 0.2 }
+      - { element: nrf,     units: 0.1 }
+      - { element: ausf,    units: 1 }
+      - { element: udm,     units: 2 }
+      - { element: udr,     units: 2 }
+      - { element: pcf,     units: 1 }
+  pdu_session:
+    ue_timer_ms: 16000
+    steps:
+      - { element: "{gnb}", units: 1 }
+      - { element: "{n2}",  units: 2 }
+      - { element: amf,     units: 2 }
+      - { element: nrf,     units: 0.2 }
+      - { element: smf,     units: 3 }
+      - { element: udm,     units: 1 }
+      - { element: udr,     units: 1 }
+      - { element: pcf,     units: 1 }
+      - { element: upf,     units: 1 }
+  pdu_release:
+    steps:
+      - { element: "{gnb}", units: 1 }
+      - { element: "{n2}",  units: 1 }
+      - { element: amf,     units: 1 }
+      - { element: smf,     units: 2 }
+      - { element: upf,     units: 1 }
+  deregistration:
+    steps:
+      - { element: "{gnb}", units: 1 }
+      - { element: "{n2}",  units: 2 }
+      - { element: amf,     units: 1 }
+      - { element: udm,     units: 1 }
+      - { element: udr,     units: 1 }
+      - { element: pcf,     units: 0.5 }
+
+nrf_heartbeat_s: 10    # NF heartbeat interval per replica (TS 29.510)
+sbi_retries: 1.0       # callers retry a failed SBI/PFCP request (TS 29.500 §6.10)
+# An overloaded AMF misses SCTP heartbeats and NG associations reset; the
+# gNB's UEs with ongoing procedures re-register (looks like a transport issue).
+ng_reset_on_overload:
+  drop_threshold: 0.2
+  mean_interval_s: 120
+  fraction: 0.05
+  window_s: 30
+
+# Tier-1 alarm rules. scope: network | nf | link.
+alarms:
+  - { id: REG_SR_DEGRADED, scope: network, metric: registration_success_ratio, op: "<", threshold: 0.95, for_s: 5, severity: major,    text: "Registration success ratio below 95%" }
+  - { id: REG_SR_CRITICAL, scope: network, metric: registration_success_ratio, op: "<", threshold: 0.80, for_s: 5, severity: critical, text: "Registration success ratio below 80%" }
+  - { id: PDU_SR_DEGRADED, scope: network, metric: pdu_success_ratio,          op: "<", threshold: 0.95, for_s: 5, severity: major,    text: "PDU session success ratio below 95%" }
+  - { id: NF_OVERLOAD,     scope: nf,      metric: cpu_utilization,            op: ">", threshold: 0.90, for_s: 5, severity: major,    text: "NF CPU utilisation above 90%" }
+  - { id: NF_DROPS,        scope: nf,      metric: drop_ratio,                 op: ">", threshold: 0.01, for_s: 3, severity: major,    text: "NF dropping requests (timeouts)" }
+  - { id: NF_LATENCY,      scope: nf,      metric: latency_ms,                 op: ">", threshold: 500,  for_s: 5, severity: minor,    text: "NF response time above 500 ms" }
+  - { id: UE_REGISTERED_LOW, scope: network, metric: ue_registered_ratio,      op: "<", threshold: 0.85, for_s: 30, severity: major,   text: "Registered UEs below 85% of the subscriber base" }
+  - { id: NG_RESET,        scope: link,    metric: ng_resets_recent,           op: ">", threshold: 0,    for_s: 0, severity: major,    text: "NG association with AMF reset (SCTP)" }
+
+# Tier-2 access per domain. Tokens are for development; override them with
+# NETSIM_TIER2__TOKENS__CORE=... (agents send X-Domain-Token).
+tier2:
+  tokens:
+    ran: dev-ran
+    transport: dev-transport
+    core: dev-core
+    subdata: dev-subdata
+  retention_s: 1800          # internal history kept by each element
+  bucket_s: 10               # aggregation of tier-2 series
+  snapshot_validity_s: 300   # a snapshot this recent preserves wiped state (N1)
+  noise_cv: 0.1              # tier-2 measurement noise under the variation mode (ADR-0012)
+
+telemetry:
+  enabled: false
+  endpoint: http://localhost:4318
+  environment: dev
+  traces_per_tick: 2          # sampled UE procedures exported as traces per tick
+  failure_logs_per_tick: 3    # max error log records per element per tick
+  health_log_every_s: 60
+
+bus:
+  backend: memory             # memory | redis
+  redis_url: redis://localhost:6379/0
+  maxlen: 100000

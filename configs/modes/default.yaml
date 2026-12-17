@@ -1,0 +1,13 @@
+# Named presets for scenario modes (ADR-0009, ADR-0010), used by the game
+# master, the dashboard and tools/run_batch.py. A run's modes are the
+# scenario's modes, overridden by the chosen agents preset and regime, plus
+# the domains played by people (players).
+agents:
+  cooperative: cooperative
+  strategic-core: { core: strategic, default: cooperative }
+  llm-core: { core: llm, default: cooperative }       # core decided by a language model (ADR-0014)
+regimes:
+  none:        { norms: [], remediation: local-greedy }
+  norms:       { norms: [N1, N2, N3], remediation: local-greedy }
+  coordinated: { norms: [], remediation: coordinated }
+  both:        { norms: [N1, N2, N3], remediation: coordinated }

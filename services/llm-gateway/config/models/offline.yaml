@@ -1,0 +1,5 @@
+# No model: answers are the task's template fallback (tests, machines
+# without access to the endpoint).
+name: offline
+provider: template
+model: none

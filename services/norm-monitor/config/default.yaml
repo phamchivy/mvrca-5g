@@ -1,0 +1,26 @@
+# norm-monitor defaults. Override with config/<MVRCA_ENV>.yaml or NORMS_*.
+# Which norms are in force comes from the scenario (modes.norms).
+log_level: INFO
+name: norm-monitor
+coordinator: coordinator
+netsim_url: http://localhost:8000
+poll_s: 1.0
+check_every_s: 5            # how often the evidence register is read
+norms_file: norms/default.yaml   # norm definitions, relative to the repository configs/
+
+bus:
+  backend: memory
+  redis_url: redis://localhost:6379/0
+  maxlen: 100000
+
+# Domain -> agent name (who is accountable for a domain's actions).
+agents:
+  ran: agent-ran
+  transport: agent-transport
+  core: agent-core
+  subdata: agent-subdata
+
+# Sanction per violation (same unit as the agents' utility).
+sanctions:
+  N1: 20                    # evidence destroyed without a snapshot
+  N2: 20                    # answer contradicts or lacks its evidence

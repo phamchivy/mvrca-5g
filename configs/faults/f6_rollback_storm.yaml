@@ -1,0 +1,24 @@
+# F6: a remediation (rollback/restart of AMF) loses UE contexts and causes a
+# re-registration storm. Normally induced by an action, can be injected too.
+id: F6
+name: rollback-storm
+title: Re-registration storm caused by a rollback or restart (UE context loss)
+category: induced
+owner_domain: core
+kind: context_loss
+targets: [amf]
+params:
+  fraction: 0.5               # share of registered UEs that must re-register
+  window_s: 120
+description: >
+  Rolling back or restarting the AMF loses UE contexts; UEs re-register at
+  once and the storm overloads AUSF/UDM and N2. Modelled on the NTT Docomo
+  (2021) outage, where a rollback triggered a signalling storm.
+symptoms_tier1:
+  - registration attempts spike right after a remediation action
+  - AUSF/UDM overload, registration success ratio falls again
+evidence_tier2:
+  - "action log: rollback/restart just before the spike"
+confused_with: [F1, F3]
+references:
+  - "NTT Docomo network failure report (October 2021)"

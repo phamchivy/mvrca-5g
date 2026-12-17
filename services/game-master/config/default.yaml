@@ -1,0 +1,27 @@
+# game-master defaults. Override with config/<MVRCA_ENV>.yaml or GM_*.
+log_level: INFO
+name: game-master
+netsim_url: http://localhost:8000
+poll_s: 1.0
+
+server:
+  host: 0.0.0.0
+  port: 8200
+
+bus:
+  backend: memory
+  redis_url: redis://localhost:6379/0
+  maxlen: 100000
+
+# Every scenario started on netsim (by the dashboard, `make live` or the API)
+# is recorded here as <time>-<scenario>-live.jsonl; `make record` writes
+# harness recordings to the same directory.
+recordings_dir: recordings
+max_events: 200000          # events kept in memory for the live view
+order_window_s: 0.25        # messages of different streams are re-ordered within this window
+
+# Pause the simulation while a player has a decision to make.
+pause_on_decision: true
+
+# false: serve recordings only (laptop replay without netsim and Redis).
+live: true

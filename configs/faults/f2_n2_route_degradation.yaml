@@ -1,0 +1,44 @@
+# F2: a backhaul route change drops part of the N2 (NGAP/SCTP) traffic.
+id: F2
+name: n2-route-degradation
+title: Backhaul route change drops N2 traffic
+category: fault
+owner_domain: transport
+kind: link_degradation
+targets: [n2-gnb-1, n2-gnb-2, n2-gnb-3]
+params:
+  set_route: rt-118
+  change_ref: "CR-4131 backhaul route optimisation rt-117 -> rt-118"
+  ramp_s: 120
+  loss_ratio: 0.5             # on the affected route
+  extra_latency_ms: 15
+  ng_reset:                   # SCTP association failures reset NG
+    loss_threshold: 0.4
+    mean_interval_s: 90
+    fraction: 0.1             # UEs of the gNB that must re-register
+    window_s: 30
+vary:                         # sampled per run under the variation mode (ADR-0012)
+  ramp_s: [90, 180]
+  loss_ratio: [0.4, 0.6]
+  extra_latency_ms: [10, 25]
+description: >
+  A routing change in the transport network drops N2 packets. SCTP
+  retransmits with exponential back-off, NGAP messages take seconds, NAS
+  timers expire, associations reset and UEs re-register; the extra load
+  reaches the AMF. Modelled on the KDDI (2022) and Optus (2023) outages.
+symptoms_tier1:
+  - registration success ratio falls; UEs retry
+  - gNB logs NGAP failures (SCTP retransmissions exhausted); NG resets
+  - AMF load rises from retries (secondary)
+evidence_tier2:
+  - "transport/n2 counters: loss and retransmissions on the N2 links"
+  - "transport/n2 config-history: route rt-117 -> rt-118 just before"
+  - "core/amf trace: AMF processing time normal"
+confused_with: [F1]
+fixes:
+  - "revert_route: correct fix; short interruption"
+  - "restart_gnb (RAN): storm, does not fix the cause"
+references:
+  - "RFC 4960 §6.3 (SCTP retransmission timer)"
+  - "KDDI network outage report (2022)"
+  - "Optus network outage (2023), Senate inquiry submissions"

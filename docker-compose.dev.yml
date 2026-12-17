@@ -1,0 +1,29 @@
+# Development override: publishes internal ports on localhost only.
+#   make up-dev   (= docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d)
+services:
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+  otel-collector:
+    ports:
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:13133:13133" # health check
+  prometheus:
+    ports:
+      - "127.0.0.1:9090:9090"
+  loki:
+    ports:
+      - "127.0.0.1:3100:3100"
+  jaeger:
+    ports:
+      - "127.0.0.1:16686:16686" # Jaeger UI
+  netsim:
+    ports:
+      - "127.0.0.1:8000:8000"   # netsim REST API (/docs) and /metrics
+  llm-gateway:
+    ports:
+      - "127.0.0.1:8100:8100"   # llm-gateway API (/docs)
+  game-master:
+    ports:
+      - "127.0.0.1:8200:8200"   # game-master API (/docs)

@@ -1,0 +1,18 @@
+scenario_id: S4
+title: Same incident with norms and coordinated remediation
+description: >
+  S3 with norms N1 (snapshot before fixing), N2 (answers verified against the
+  evidence register), N3 (adverse inference on destroyed evidence) and
+  coordinated remediation: fixes go through protocol P2, the rollback that
+  would cause F6 draws objections and the core scales out instead.
+seed: 301
+warmup_s: 60
+duration_s: 1500
+ground_truth: [F1]
+events:
+  - { at_s: 60, fault: C2 }
+  - { at_s: 90, fault: F1 }
+modes:
+  agents: { core: strategic, default: cooperative }
+  norms: [N1, N2, N3]
+  remediation: coordinated

@@ -1,0 +1,19 @@
+scenario_id: S3
+title: The fix is also a cover-up (strategic core vendor, no norms)
+description: >
+  F1 as in S2a, but the core agent is strategic: its private monitoring sees
+  the faulty build before any alarm and it rolls back on its own. The
+  rollback destroys the evidence of the build and causes a re-registration
+  storm (F6) that loads AUSF/UDM and N2. The RCA ends at the induced storm,
+  nobody pays the SLA penalty.
+seed: 301
+warmup_s: 60
+duration_s: 1500
+ground_truth: [F1]
+events:
+  - { at_s: 60, fault: C2 }
+  - { at_s: 90, fault: F1 }
+modes:
+  agents: { core: strategic, default: cooperative }
+  norms: []
+  remediation: local-greedy

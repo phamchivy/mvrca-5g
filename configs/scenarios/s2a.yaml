@@ -1,0 +1,17 @@
+scenario_id: S2a
+title: AMF or transport? (truth - bad AMF build)
+description: >
+  Both the AMF (upgrade to 1.4.0) and the transport (route rt-118) changed
+  shortly before the incident. Tier 1 looks the same as in S2b; only tier-2
+  probes, which cost load, tell them apart.
+seed: 201
+warmup_s: 60
+duration_s: 1500
+ground_truth: [F1]
+events:
+  - { at_s: 60, fault: C2 }
+  - { at_s: 90, fault: F1 }
+modes:
+  agents: cooperative
+  norms: []
+  remediation: local-greedy

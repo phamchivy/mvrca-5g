@@ -1,0 +1,23 @@
+[project]
+name = "agent-coordinator"
+version = "1.4.1"
+description = "Operator incident coordinator of the mvrca-5g testbed (Bayes, value of information)"
+requires-python = ">=3.11"
+dependencies = [
+  "mvrca-common",
+  "httpx>=0.27",
+  "pyyaml>=6.0",
+]
+
+[project.scripts]
+agent-coordinator = "agent_coordinator.__main__:main"
+
+[tool.uv.sources]
+mvrca-common = { workspace = true }
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_coordinator"]

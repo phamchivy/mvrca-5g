@@ -1,0 +1,8 @@
+# dashboard defaults. Override with config/<MVRCA_ENV>.yaml or DASH_*.
+log_level: INFO
+title: mvrca-5g
+game_master_url: http://localhost:8200
+host: 0.0.0.0
+port: 8080
+poll_s: 1.0              # live view refresh
+grafana_url: ""          # optional link in the header, e.g. http://localhost:3000

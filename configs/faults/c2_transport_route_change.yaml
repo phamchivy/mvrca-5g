@@ -1,0 +1,14 @@
+# C2: the same route change without packet loss (benign change).
+id: C2
+name: transport-route-change
+title: Backhaul route change (healthy)
+category: change
+owner_domain: transport
+kind: link_degradation
+targets: [n2-gnb-1, n2-gnb-2, n2-gnb-3]
+params:
+  set_route: rt-118
+  change_ref: "CR-4131 backhaul route optimisation rt-117 -> rt-118"
+description: >
+  Planned route change that works. Visible only in transport tier-2
+  configuration history.

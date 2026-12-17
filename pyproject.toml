@@ -1,0 +1,95 @@
+# Root project: shared developer tooling and the uv workspace.
+# Every library and service has its own pyproject.toml and is listed as a
+# workspace member below (explicit list, so placeholder folders are ignored).
+[project]
+name = "mvrca-5g"
+version = "1.4.1"
+description = "Multi-vendor root-cause analysis testbed for 5G core networks with self-interested agents"
+requires-python = ">=3.11"
+readme = "README.md"
+license = { text = "MIT" }
+
+[dependency-groups]
+dev = [
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pre-commit>=3.8",
+  "pyyaml>=6.0",
+  "types-PyYAML>=6.0",
+  "fakeredis>=2.24",
+  "httpx>=0.27",
+  "mvrca-common",
+  "netsim",
+  "llm-gateway",
+  "agent-domain",
+  "agent-coordinator",
+  "norm-monitor",
+  "game-master",
+  "dashboard",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+  "libs/mvrca_common",
+  "services/netsim",
+  "services/llm-gateway",
+  "services/agent-domain",
+  "services/agent-coordinator",
+  "services/norm-monitor",
+  "services/game-master",
+  "services/dashboard",
+]
+
+[tool.uv.sources]
+mvrca-common = { workspace = true }
+netsim = { workspace = true }
+llm-gateway = { workspace = true }
+agent-domain = { workspace = true }
+agent-coordinator = { workspace = true }
+norm-monitor = { workspace = true }
+game-master = { workspace = true }
+dashboard = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["patches"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "N", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mvrca_common"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+exclude = ["patches/"]
+
+[tool.pytest.ini_options]
+testpaths = [
+  "tests",
+  "libs/mvrca_common/tests",
+  "services/netsim/tests",
+  "services/llm-gateway/tests",
+  "services/agent-domain/tests",
+  "services/agent-coordinator/tests",
+  "services/norm-monitor/tests",
+  "services/game-master/tests",
+  "services/dashboard/tests",
+]
+pythonpath = ["tools"]
+markers = ["e2e: end-to-end episodes (slow; run with make e2e)"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-q --import-mode=importlib"
+filterwarnings = [
+  "ignore:Using `httpx` with `starlette.testclient`",
+  "ignore:'pkgutil.find_loader' is deprecated:DeprecationWarning",  # vbuild (NiceGUI)
+]

@@ -1,0 +1,14 @@
+# Domain agent: turn a tier-2 evidence item into a short finding.
+task: summarize_evidence
+system: |
+  You are the network operations engineer of {vendor}, responsible for the
+  {domain} domain of a 5G network. Summarise the evidence below for the
+  operator's incident coordinator in at most three sentences. State only what
+  the data shows, with numbers. Do not speculate about other domains.
+user: |
+  Question from the coordinator: {question}
+  Element: {element}   Evidence kind: {kind}
+  Extracted finding: {feature} = {value}
+  Evidence data (JSON):
+  {evidence}
+fallback: "{element} {kind}: {feature} = {value}."

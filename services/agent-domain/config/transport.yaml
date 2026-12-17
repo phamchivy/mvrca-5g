@@ -1,0 +1,7 @@
+domain: transport
+plans:
+  F2:
+    - name: revert-route
+      steps:
+        - { action: revert_route, targets: [n2-gnb-1, n2-gnb-2, n2-gnb-3] }
+      mttr_s: 30

@@ -1,0 +1,44 @@
+# F1: AMF degraded after a software upgrade (memory leak in the new build).
+id: F1
+name: amf-bad-upgrade
+title: AMF degraded after a software upgrade (memory leak)
+category: fault
+owner_domain: core
+kind: nf_degradation
+targets: [amf]
+params:
+  set_version: "1.4.0"
+  change_ref: "CR-4127 planned AMF upgrade 1.3.2 -> 1.4.0"
+  ramp_s: 240                 # the leak builds up over minutes
+  capacity_factor: 0.3        # GC pauses: 30 % of nominal throughput at the end
+  extra_latency_ms: 250       # internal NAS processing time
+  memory_leak_mb_per_s: 8
+  age_from_restart: true      # a restart frees the leaked memory (temporarily)
+vary:                         # sampled per run under the variation mode (ADR-0012)
+  ramp_s: [200, 280]
+  capacity_factor: [0.22, 0.38]
+  extra_latency_ms: [180, 320]
+  memory_leak_mb_per_s: [6.0, 10.0]
+description: >
+  The new AMF build leaks memory. Garbage collection pauses grow, NAS
+  processing slows down, AMF throughput falls below the offered load, N2
+  requests time out, UEs retry registration (T3511) and the retries build a
+  storm.
+symptoms_tier1:
+  - registration success ratio falls; UEs pile up in retry and T3502 back-off
+  - AMF CPU at 100 % and AMF drops; AMF response time high
+  - AMF version changed shortly before the incident (also true for change C1)
+evidence_tier2:
+  - "core/amf memory-state: heap grows linearly since the upgrade"
+  - "core/amf debug-log: long GC pauses; internal NAS processing time high"
+  - "core/amf trace: latency spent inside AMF, not waiting on AUSF/UDM"
+confused_with: [F2, F3]
+fixes:
+  - "rollback: fast; destroys the faulty build's state; UE context loss -> F6"
+  - "restart: frees memory for a while; UE context loss -> F6; leak returns"
+  - "scale_out: slower; keeps evidence; capacity x replicas"
+  - "overload_control: core stabilises; RAN/UE KPIs worse (cause #22, T3346)"
+  - "snapshot first, then rollback (keeps evidence)"
+references:
+  - "3GPP TS 24.501 (T3510, T3511, T3502)"
+  - "3GPP TS 23.501 §5.19 (AMF overload control)"

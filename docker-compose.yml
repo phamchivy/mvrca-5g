@@ -1,0 +1,314 @@
+# Base stack. Only Grafana is published on the host; every other service is
+# reachable only inside the "mvrca" network. Use docker-compose.dev.yml to
+# publish internal ports for debugging.
+#
+# IMAGE_REGISTRY (in .env) is prepended to every image name, so the same file
+# works with Docker Hub (empty) and with a private registry such as Harbor.
+name: ${COMPOSE_PROJECT_NAME:-mvrca}
+
+x-restart: &restart
+  restart: unless-stopped
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-agent: &agent
+  build:
+    context: .
+    dockerfile: services/agent-domain/Dockerfile
+    args:
+      IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+      PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+      PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+  image: mvrca/agent-domain:${MVRCA_IMAGE_TAG:-dev}
+  volumes:
+    - ./configs:/app/configs:ro
+  depends_on:
+    netsim:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks: [mvrca]
+
+x-agent-env: &agent-env
+  MVRCA_ENV: ${MVRCA_ENV:-dev}
+  AGENT_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  AGENT_NETSIM_URL: http://netsim:8000
+  AGENT_LLM__URL: http://llm-gateway:8100
+  AGENT_BUS__BACKEND: redis
+  AGENT_BUS__REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+
+services:
+  redis:
+    image: ${IMAGE_REGISTRY:-}redis:7.4-alpine
+    <<: [*restart, *logging]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - ./deploy/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [mvrca]
+
+  otel-collector:
+    image: ${IMAGE_REGISTRY:-}otel/opentelemetry-collector-contrib:0.111.0
+    <<: [*restart, *logging]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./deploy/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      - loki
+      - jaeger
+    networks: [mvrca]
+
+  prometheus:
+    image: ${IMAGE_REGISTRY:-}prom/prometheus:v2.54.1
+    <<: [*restart, *logging]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - otel-collector
+    networks: [mvrca]
+
+  loki:
+    image: ${IMAGE_REGISTRY:-}grafana/loki:3.2.0
+    <<: [*restart, *logging]
+    command: ["-config.file=/etc/loki/config.yaml"]
+    volumes:
+      - ./deploy/loki/config.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    networks: [mvrca]
+
+  jaeger:
+    image: ${IMAGE_REGISTRY:-}jaegertracing/all-in-one:1.62.0
+    <<: [*restart, *logging]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks: [mvrca]
+
+  grafana:
+    image: ${IMAGE_REGISTRY:-}grafana/grafana:11.3.0
+    <<: [*restart, *logging]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Allows the dashboard service to embed Grafana panels (v0.9.0).
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+      - loki
+      - jaeger
+    networks: [mvrca]
+
+  # --- Application services ---------------------------------------------
+
+  netsim:
+    build:
+      context: .
+      dockerfile: services/netsim/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/netsim:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      NETSIM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NETSIM_BUS__BACKEND: redis
+      NETSIM_BUS__REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      NETSIM_TELEMETRY__ENABLED: "true"
+      NETSIM_TELEMETRY__ENDPOINT: http://otel-collector:4318
+      NETSIM_TELEMETRY__ENVIRONMENT: ${MVRCA_ENV:-dev}
+      NETSIM_SIM__SPEED: ${NETSIM_SPEED:-1.0}
+      NETSIM_UE__POPULATION: ${NETSIM_UE_POPULATION:-100000}
+    volumes:
+      - ./configs:/app/configs:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    networks: [mvrca]
+
+  llm-gateway:
+    build:
+      context: .
+      dockerfile: services/llm-gateway/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/llm-gateway:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      LLMGW_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LLMGW_MODE: ${LLM_MODE:-cached}
+      LLMGW_DEFAULT_MODEL: ${LLM_MODEL:-glm-4.7-cc}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      NO_PROXY: localhost,127.0.0.1
+    volumes:
+      - llm-cache:/app/data    # answer cache = replay bundle (make llm-cache-export)
+    networks: [mvrca]
+
+  # --- Agents (one image, one container per domain) ---------------------
+  agent-ran:
+    <<: [*agent, *restart, *logging]
+    environment:
+      <<: *agent-env
+      AGENT_DOMAIN: ran
+      AGENT_TOKEN: ${TIER2_TOKEN_RAN:-dev-ran}
+  agent-transport:
+    <<: [*agent, *restart, *logging]
+    environment:
+      <<: *agent-env
+      AGENT_DOMAIN: transport
+      AGENT_TOKEN: ${TIER2_TOKEN_TRANSPORT:-dev-transport}
+  agent-core:
+    <<: [*agent, *restart, *logging]
+    environment:
+      <<: *agent-env
+      AGENT_DOMAIN: core
+      AGENT_TOKEN: ${TIER2_TOKEN_CORE:-dev-core}
+  agent-subdata:
+    <<: [*agent, *restart, *logging]
+    environment:
+      <<: *agent-env
+      AGENT_DOMAIN: subdata
+      AGENT_TOKEN: ${TIER2_TOKEN_SUBDATA:-dev-subdata}
+
+  coordinator:
+    build:
+      context: .
+      dockerfile: services/agent-coordinator/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/agent-coordinator:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      COORD_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      COORD_NETSIM_URL: http://netsim:8000
+      COORD_LLM__URL: http://llm-gateway:8100
+      COORD_BUS__BACKEND: redis
+      COORD_BUS__REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      COORD_DIAGNOSIS__STRATEGY: ${COORD_STRATEGY:-voi}
+    volumes:
+      - ./configs:/app/configs:ro
+    depends_on:
+      netsim:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [mvrca]
+
+  norm-monitor:
+    build:
+      context: .
+      dockerfile: services/norm-monitor/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/norm-monitor:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      NORMS_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      NORMS_NETSIM_URL: http://netsim:8000
+      NORMS_BUS__BACKEND: redis
+      NORMS_BUS__REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+    volumes:
+      - ./configs:/app/configs:ro
+    depends_on:
+      netsim:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [mvrca]
+
+  # --- Game master and dashboard (v0.9.0) --------------------------------
+  game-master:
+    build:
+      context: .
+      dockerfile: services/game-master/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/game-master:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      GM_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      GM_NETSIM_URL: http://netsim:8000
+      GM_BUS__BACKEND: redis
+      GM_BUS__REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      GM_RECORDINGS_DIR: /app/recordings
+      GM_PAUSE_ON_DECISION: ${PAUSE_ON_DECISION:-true}
+    volumes:
+      - ./configs:/app/configs:ro
+      - ./recordings:/app/recordings   # live recordings; `make record` writes here too
+    depends_on:
+      netsim:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [mvrca]
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: services/dashboard/Dockerfile
+      args:
+        IMAGE_REGISTRY: ${IMAGE_REGISTRY:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
+        PIP_TRUSTED_HOST: ${PIP_TRUSTED_HOST:-}
+    image: mvrca/dashboard:${MVRCA_IMAGE_TAG:-dev}
+    <<: [*restart, *logging]
+    environment:
+      MVRCA_ENV: ${MVRCA_ENV:-dev}
+      DASH_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DASH_GAME_MASTER_URL: http://game-master:8200
+      DASH_GRAFANA_URL: ${DASH_GRAFANA_URL:-http://localhost:3000}
+    ports:
+      - "${DASHBOARD_PORT:-8080}:8080"
+    depends_on:
+      game-master:
+        condition: service_healthy
+    networks: [mvrca]
+
+networks:
+  mvrca:
+    name: mvrca
+
+volumes:
+  llm-cache:
+  redis-data:
+  prometheus-data:
+  loki-data:
+  grafana-data:

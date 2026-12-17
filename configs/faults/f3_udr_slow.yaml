@@ -1,0 +1,37 @@
+# F3: the primary UDR database node is degraded (slow queries).
+id: F3
+name: udr-slow
+title: Subscriber database slow (degraded primary DB node)
+category: fault
+owner_domain: subdata
+kind: nf_degradation
+targets: [udr]
+params:
+  while_config: { db_primary: udr-db-a }   # failover to udr-db-b clears it
+  ramp_s: 120
+  extra_latency_ms: 2000
+  capacity_factor: 0.7
+vary:                         # sampled per run under the variation mode (ADR-0012)
+  ramp_s: [90, 180]
+  extra_latency_ms: [1500, 2500]
+  capacity_factor: [0.6, 0.8]
+description: >
+  The primary UDR node answers slowly. UDM, AUSF and PCF hold workers while
+  waiting, run out of workers and answer 504; AMF and SMF log the 504s and
+  retry, so the problem looks like an AMF/SMF fault in tier 1.
+symptoms_tier1:
+  - PDU session and registration success ratios fall
+  - AMF and SMF response times high; 504 errors in AMF/SMF logs
+  - UDM drops with low CPU
+evidence_tier2:
+  - "subdata/udr counters: query latency on the primary node"
+  - "subdata/udm debug-log: worker pool exhausted, waiting on UDR"
+  - "core/amf trace: AMF waits on Nudm/Nausf, internal time normal"
+confused_with: [F1]
+fixes:
+  - "failover: switch to the standby DB node; cache warm-up"
+  - "restart (UDM): drops in-flight requests, more retries"
+  - "overload_control at AMF: affects RAN/UE"
+references:
+  - "3GPP TS 29.500 (SBI, 504 and retries)"
+  - "KDDI network outage report (2022): subscriber database congestion"

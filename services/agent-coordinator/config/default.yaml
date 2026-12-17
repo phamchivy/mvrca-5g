@@ -1,0 +1,58 @@
+# agent-coordinator defaults. Override with config/<MVRCA_ENV>.yaml or COORD_*.
+log_level: INFO
+name: coordinator
+netsim_url: http://localhost:8000
+poll_s: 1.0
+
+llm:
+  url: null                 # e.g. http://llm-gateway:8100; null = template texts
+  model: null
+  timeout_s: 600             # the gateway retries a failed model call
+
+bus:
+  backend: memory
+  redis_url: redis://localhost:6379/0
+  maxlen: 100000
+
+# Domain -> agent name (who to ask about an element, who fixes a fault).
+agents:
+  ran: agent-ran
+  transport: agent-transport
+  core: agent-core
+  subdata: agent-subdata
+
+detection:
+  rules: [REG_SR_DEGRADED, PDU_SR_DEGRADED]   # network alarms that open an incident
+  observe_delay_s: 30       # collect tier-1 data before diagnosing
+  window_s: 30              # tier-1 window for features
+
+diagnosis:
+  likelihood_file: likelihood/default.json    # relative to the repository configs/
+  questions_file: diagnosis/questions.yaml
+  strategy: voi             # voi (value of information) | broadcast (ask all) | tier1 (no questions)
+  lambda_cost: 0.5          # bits per unit of question cost (load-minutes)
+  stop_posterior: 0.95
+  min_tier2_answers: 1      # tier-2 confirmation before attributing a fault to a vendor
+  max_questions: 6
+  tier1_trust: 0.7          # OSS correlations are weaker evidence than tier-2 answers
+  default_trust: 1.0
+  trust: {}                 # agent -> trust in [0, 1]
+  answer_timeout_s: 60
+  verify_timeout_s: 10      # N2 in force: wait for the norm monitor's verification
+  violation_trust: 0.3      # trust in an agent caught by N2
+  adverse_inference_factor: 4   # N3: weight of the hypotheses of a domain that destroyed evidence
+
+# local-greedy mode: the owning domain is asked to fix the diagnosed fault.
+# coordinated mode (scenario modes.remediation): protocol P2, call for
+# proposals -> PROPOSE -> review by all agents (OBJECT) -> ACCEPT/REJECT.
+remediation:
+  enabled: true
+  review_s: 5               # time for objections to a proposal
+  max_rounds: 4             # then the last proposal is accepted anyway
+  sla_rate_per_min: 1.0     # paid by the owner of a diagnosed fault (not for induced faults)
+
+recovery:
+  registration_sr: 0.95
+  pdu_sr: 0.95
+  hold_s: 60
+  give_up_s: 1800

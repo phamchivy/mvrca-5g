@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Environment and secrets
+.env
+*.env.local
+services/*/.env
+
+# Runtime data
+data/
+*.log
+replays/
+results/batch/
+results/paper/
+configs/likelihood/*.local.json
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+recordings/
+.anonymity-terms
+dist/
+.nicegui/

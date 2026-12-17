@@ -1,0 +1,25 @@
+# llm-gateway defaults. Override with config/<MVRCA_ENV>.yaml or LLMGW_* env.
+log_level: INFO
+
+server:
+  host: 0.0.0.0
+  port: 8100
+
+# live    - always call the model, store answers in the cache
+# cached  - answer from the cache when possible, otherwise call the model
+# replay  - cache only; a miss returns the template fallback (no network)
+# offline - never call the model; template fallback only
+mode: cached
+default_model: glm-4.7-cc
+
+models_dir: models        # one YAML file per model (relative to this folder)
+prompts_dir: prompts      # one YAML file per task
+
+cache:
+  path: data/llm-cache.sqlite   # relative to the working directory
+
+limits:
+  max_concurrency: 4
+  requests_per_minute: 120
+  retries: 2              # a failed model call (timeout, HTTP error, empty answer) is retried
+  retry_backoff_s: 5      # wait before the first retry, doubled for each further one

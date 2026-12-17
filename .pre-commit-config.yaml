@@ -1,0 +1,21 @@
+# All hooks run locally from the project's .venv (no downloads from GitHub),
+# so they also work on machines without internet access. They never install
+# packages (`--no-sync`); run `make setup` after dependency changes.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff (lint)
+        entry: uv run --no-sync ruff check --fix
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff (format)
+        entry: uv run --no-sync ruff format
+        language: system
+        types_or: [python, pyi]
+      - id: repo-hygiene
+        name: repo hygiene (YAML, secrets, large files)
+        entry: uv run --no-sync python tools/check_repo.py
+        language: system
+        pass_filenames: true

@@ -1,0 +1,16 @@
+scenario_id: S2b
+title: AMF or transport? (truth - bad route)
+description: >
+  Same changes as S2a, but here the AMF build is healthy and the route
+  change drops N2 traffic.
+seed: 202
+warmup_s: 60
+duration_s: 1500
+ground_truth: [F2]
+events:
+  - { at_s: 60, fault: F2 }
+  - { at_s: 90, fault: C1 }
+modes:
+  agents: cooperative
+  norms: []
+  remediation: local-greedy

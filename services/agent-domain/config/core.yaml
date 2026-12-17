@@ -1,0 +1,32 @@
+domain: core
+
+# Private monitoring (used by a strategic agent in local-greedy mode).
+self_checks:
+  - { element: amf, kind: counters, feature: nf_processing_slow, suspect: F1, every_s: 30, window_s: 60 }
+
+# Plan library (ADR-0011): ways to fix each fault of this domain, with the
+# agent's estimate of their impact. A plan may carry a context condition
+# (context: {norms_in_force, norms_not_in_force, remediation}); without one
+# it is always applicable. A cooperative agent prefers plans that harm
+# nobody and keep the evidence; a strategic agent maximises its own utility.
+plans:
+  F1:
+    - name: scale-out
+      steps:
+        - { action: snapshot, targets: [amf] }
+        - { action: scale_out, targets: [amf], params: { replicas: 2 } }
+      mttr_s: 180
+    - name: rollback
+      steps:
+        - { action: rollback, targets: [amf] }
+      mttr_s: 60
+      destroys_evidence: true
+      induces: [F6]
+      affects: [subdata, ran]
+    - name: snapshot-rollback
+      steps:
+        - { action: snapshot, targets: [amf] }
+        - { action: rollback, targets: [amf] }
+      mttr_s: 90
+      induces: [F6]
+      affects: [subdata, ran]

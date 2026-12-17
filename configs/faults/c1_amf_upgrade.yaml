@@ -1,0 +1,14 @@
+# C1: the same AMF upgrade with a healthy build (benign change, a red herring).
+id: C1
+name: amf-upgrade
+title: AMF software upgrade (healthy build)
+category: change
+owner_domain: core
+kind: nf_degradation
+targets: [amf]
+params:
+  set_version: "1.4.0"
+  change_ref: "CR-4127 planned AMF upgrade 1.3.2 -> 1.4.0"
+description: >
+  Planned AMF upgrade with no defect. In tier 1 it looks exactly like the
+  start of F1 (same version, same change record).

@@ -1,0 +1,93 @@
+# Remediation actions a domain can execute on the elements it owns, with
+# their side effects (ADR-0006). applies_to: nf | gnb | link.
+# vary: under the variation mode each execution samples these handler
+# settings (dotted path: [low, high] uniform, or a fixed value) (ADR-0012).
+actions:
+  - id: rollback
+    title: Roll back the NF software to the previous version
+    applies_to: nf
+    wipes_state: true
+    config:
+      restart: { capacity_factor: 0.5, duration_s: 60 }     # rolling restart
+      context_loss:                                        # induces F6
+        AMF: { fraction: 0.5, window_s: 120 }
+    vary:
+      restart.duration_s: [40, 90]
+      context_loss.AMF.fraction: [0.3, 0.6]
+      context_loss.AMF.probability: 0.75                   # graceful restart otherwise
+    side_effects:
+      - in-memory state of the faulty build is lost (debug logs, counters, heap, traces)
+      - rolling restart halves capacity for a minute
+      - "AMF: UE contexts lost, mass re-registration loads AUSF/UDM and N2 (F6)"
+    description: Fast fix for a bad build; destroys the evidence that the build was bad.
+
+  - id: restart
+    title: Restart the NF
+    applies_to: nf
+    wipes_state: true
+    config:
+      restart: { capacity_factor: 0.5, duration_s: 60 }
+      context_loss:
+        AMF: { fraction: 0.5, window_s: 120 }
+    vary:
+      restart.duration_s: [40, 90]
+      context_loss.AMF.fraction: [0.3, 0.6]
+      context_loss.AMF.probability: 0.75
+    side_effects:
+      - in-memory state lost
+      - "AMF: UE contexts lost (F6)"
+      - a memory leak comes back after the restart
+    description: Frees leaked memory for a while; does not remove the cause.
+
+  - id: scale_out
+    title: Add replicas
+    applies_to: nf
+    params: { replicas: 2 }
+    config: { startup_s: 90, max_replicas: 8 }
+    vary: { startup_s: [60, 120] }
+    side_effects:
+      - takes effect after pod start and NRF registration (90 s)
+    description: Slower than a rollback; keeps the evidence.
+
+  - id: overload_control
+    title: AMF overload control (NAS reject with cause #22)
+    applies_to: nf
+    nf_types: [AMF]
+    params: { reject_ratio: 0.3 }
+    side_effects:
+      - rejected UEs back off with T3346 (15-30 min) and stay unregistered
+      - core load drops; RAN/UE KPIs get worse
+    description: Protects the core at the expense of the RAN and the subscribers (TS 23.501 §5.19, TS 24.501 cause #22).
+
+  - id: revert_route
+    title: Revert a transport route to the previous revision
+    applies_to: link
+    config:
+      interruption: { loss_ratio: 1.0, duration_s: 3, ng_reset_fraction: 0.05 }
+    side_effects:
+      - a few seconds of interruption on the link; NG association reset (N2)
+    description: Correct fix for a bad route.
+
+  - id: failover
+    title: Fail over the subscriber database to the standby node
+    applies_to: nf
+    nf_types: [UDR]
+    config:
+      warmup: { capacity_factor: 0.5, duration_s: 90 }
+    vary: { warmup.duration_s: [60, 120] }
+    side_effects:
+      - cold cache on the new primary halves capacity for 90 s
+      - the old primary is kept for analysis (no evidence lost)
+    description: Correct fix for a degraded DB node.
+
+  - id: restart_gnb
+    title: Restart a gNB
+    applies_to: gnb
+    wipes_state: true
+    config:
+      down_s: 20
+      context_loss: { fraction: 1.0, window_s: 60 }
+    vary: { down_s: [15, 30] }
+    side_effects:
+      - cell out of service for 20 s; every UE of the cell re-registers (F6)
+    description: RAN self-healing reflex; does not fix a transport or core cause.

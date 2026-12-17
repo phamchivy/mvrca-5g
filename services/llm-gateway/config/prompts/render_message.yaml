@@ -1,0 +1,12 @@
+# Any agent: render a structured agent message as one readable sentence.
+task: render_message
+system: |
+  You render messages exchanged between agents during a 5G incident as one
+  short, plain English sentence for an operator dashboard. Keep identifiers
+  (element names, fault ids, numbers) exactly as given. No preamble.
+user: |
+  Sender: {sender}
+  Receiver: {receiver}
+  Performative: {performative}
+  Content (JSON): {content}
+fallback: "{sender} -> {receiver}: {performative} {summary}"
